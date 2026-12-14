@@ -31,7 +31,7 @@ bind_in_namespace() {
 }
 
 monitor_zygote() {
-    local zp child seen="" key start target
+    local zp child seen="" key start target kp kkey kstart kns keychain_seen="" ok
     while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         for name in zygote zygote64; do
             for zp in $(pidof "$name" 2>/dev/null); do
@@ -55,6 +55,30 @@ monitor_zygote() {
                 done
                 seen="$seen $key"
             done
+        done
+        # KeyChain serves the CA aliases displayed by Android Settings.
+        # It can start after the initial Zygote pass or have its own namespace.
+        # Check only this platform service here, not arbitrary applications.
+        for kp in $(pidof com.android.keychain 2>/dev/null); do
+            kstart=$(awk '{print $22}' "/proc/$kp/stat" 2>/dev/null)
+            kns=$(readlink "/proc/$kp/ns/mnt" 2>/dev/null)
+            [ -n "$kstart" ] && [ -n "$kns" ] || continue
+            kkey="$kp:$kstart:$kns"
+            case " $keychain_seen " in *" $kkey "*) continue;; esac
+            ok=1
+            for target in $TARGETS; do
+                if [ "$(identity "/proc/$kp/root$target")" = "$STORE_ID" ]; then
+                    log "KeyChain $kp: $target already visible"
+                elif bind_in_namespace "$kp" "$target" 2>> "$MODDIR/log.txt"; then
+                    log "KeyChain $kp: $target mounted"
+                else
+                    log "KeyChain $kp: $target mount failed"
+                    ok=0
+                fi
+            done
+            # Avoid unbounded repeated mount attempts if the platform refuses.
+            keychain_seen="$keychain_seen $kkey"
+            [ "$ok" -eq 1 ] || log "KeyChain $kp: incomplete visibility; check namespace and SELinux"
         done
         sleep 5
     done

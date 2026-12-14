@@ -106,7 +106,12 @@ copy_stock() {
 collect_external_certs() {
     local dest="$1" folder=/data/media/0/cert-add list="$MODDIR/approved.sha256"
     local cert name snapshot digest
-    [ -d "$folder" ] && [ -f "$list" ] && [ ! -L "$list" ] || return 0
+    [ -d "$folder" ] || { log "cert-add directory unavailable: $folder"; return 0; }
+    [ -f "$list" ] && [ ! -L "$list" ] || {
+        log "cert-add skipped: root approval list missing or invalid"
+        return 0
+    }
+    log "Scanning approved external CAs: $folder"
     [ "$(stat -c '%u:%a' "$list" 2>/dev/null)" = "0:600" ] || {
         log "Ignoring approval list: must be root-owned mode 600"; return 0;
     }

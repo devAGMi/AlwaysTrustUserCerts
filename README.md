@@ -85,3 +85,7 @@ Logs: /data/adb/modules/trustusercerts/log.txt. Android 17 ROMs and root manager
 ### Windows packaging
 
 Shell scripts must use LF line endings. The repository enforces LF with `.gitattributes`. Do not package a previously checked-out CRLF copy with Explorer or another archiver. Package committed files with `git archive --format=zip --output=../AlwaysTrustUserCerts-v1.4-test2.zip HEAD` from the repository directory. If an older installation reports shell syntax errors, reinstall the LF package and reboot.
+
+### KeyChain visibility (test3)
+
+The service checks the platform KeyChain process even if it starts after the first Zygote scan, and logs whether the generated CA directory is visible there. A successful mount is not proof of TLS trust or visibility in other applications. The external CA scanner now logs missing approval files. This change has not been tested on a device.
