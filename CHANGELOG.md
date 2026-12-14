@@ -1,3 +1,14 @@
+## v1.4-test3 (experimental; validation update 2026-12-14)
+
+* Deferred modern Android CA collection to late boot and separated the generated store from the user store.
+* Skip empty inputs, normalize PEM/DER certificates and handle hash-name collisions.
+* Added explicitly approved external CA imports from cert-add (API 34+).
+* Enforced LF script line endings and added early logging.
+* Added KeyChain visibility checks and diagnostics for missing external approvals.
+* Reporter verified Android 17 collection, visibility in Settings, external PEM/DER import and removal after reboot.
+* Documented Certificate Transparency limitations, observed mount isolation, and remaining regression tests.
+* No change to CT or application-specific trust policies.
+
 ## v1.3
 
 * Fixed bug on A14
