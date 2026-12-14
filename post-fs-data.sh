@@ -1,52 +1,31 @@
-# Certificates are collected during post-fs-data so that they are auto-mounted on top of /system for non-conscrypt devices
+#!/system/bin/sh
 MODDIR=${0%/*}
 SYS_CERT_DIR=/system/etc/security/cacerts
+. "$MODDIR/cert-common.sh" || exit 1
+: > "$MODDIR/log.txt"
+log "post-fs-data"
+sdk=$(getprop ro.build.version.sdk)
+case "$sdk" in ''|*[!0-9]*) log "Invalid SDK"; exit 1;; esac
 
-log() {
-    echo "$(date '+%m-%d %H:%M:%S ')" "$@" >> $MODDIR/log.txt
+# On modern Android do not overlay individual files during early boot.
+if [ "$sdk" -ge 34 ]; then
+    touch "$MODDIR/skip_mount" || exit 1
+    log "Deferred CA collection to late service (SDK $sdk)"
+    exit 0
+fi
+
+# Legacy path: retain Magisk's early system overlay.
+overlay="$MODDIR$SYS_CERT_DIR"
+mkdir -p "$overlay" || exit 1
+rm -f "$overlay"/* || exit 1
+if ! copy_stock "$SYS_CERT_DIR" "$overlay"; then
+    touch "$MODDIR/skip_mount"
+    log "Legacy stock copy failed; refusing overlay"
+    exit 1
+fi
+collect_user_certs "$overlay"
+chown root:root "$overlay" "$overlay"/* &&
+chmod 755 "$overlay" && chmod 644 "$overlay"/* || {
+    touch "$MODDIR/skip_mount"; exit 1;
 }
-
-# Android stores user CAs as DER, but BoringSSL-based stacks that read the
-# cacerts directory directly (e.g. Flutter/Dart's dart:io) only accept PEM.
-copy_cert_as_pem(){
-    if grep -q -- "-----BEGIN CERTIFICATE-----" "$1"; then
-        cp "$1" "$2"
-    else
-        {
-            echo "-----BEGIN CERTIFICATE-----"
-            base64 < "$1" | tr -d '\n' | fold -w 64
-            echo
-            echo "-----END CERTIFICATE-----"
-        } > "$2"
-    fi
-}
-
-collect_user_certs(){
-
-    mkdir -p $MODDIR$SYS_CERT_DIR
-
-    # Clean directory so that deleted certs actually disappear
-    rm -rf $MODDIR$SYS_CERT_DIR/*
-
-    log "Grabbing user certs"
-    # Add the user-defined certs, looping over all available users
-    for dir in /data/misc/user/*; do
-        if [ -d "$dir/cacerts-added" ]; then
-            for cert in "$dir/cacerts-added"/*; do
-                copy_cert_as_pem "$cert" "$MODDIR$SYS_CERT_DIR/$(basename "$cert")"
-                log "Grabbing user cert: $(basename "$cert")"
-            done
-        fi
-    done
-}
-
-main(){
-    echo "" > $MODDIR/log.txt
-    log "MagiskTrustUserCerts - post-fs-data.sh"
-
-    collect_user_certs
-
-    log "Grabbing /system certs"
-    cp $SYS_CERT_DIR/* $MODDIR$SYS_CERT_DIR
-}
-main
+rm -f "$MODDIR/skip_mount"

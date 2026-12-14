@@ -60,3 +60,24 @@ Remove the certificate from the user store through the settings and restart the 
 ### v0.1
 
 * Initial release
+
+## Experimental Android 17 branch
+
+This is an untested compatibility change, not a confirmed Android 17 release. On API 34+ the module defers collection until late boot, builds a separate snapshot of the stock CA store, skips empty/deleted files, and does not write to the Android user CA store. Only user 0 is collected by default; work-profile CAs are not promoted globally.
+
+Remove a user CA using Settings and reboot. The generated snapshot is rebuilt at boot. Android/individual applications may cache trust decisions, so live revocation is not promised. If Settings itself fails to delete the user entry, disable the module, reboot, remove it using Settings, and report the failure. No user CA files are deleted by this module.
+
+### Optional cert-add folder (API 34+)
+
+Create cert-add in internal storage. Files must be single PEM or DER CA certificates named using the OpenSSL subject_hash_old convention, e.g. 2619442d.0. The module ignores arbitrary filenames and never trusts shared-storage files without an exact fingerprint approved by root.
+
+On a trusted computer verify the CA and obtain its filename and SHA-256 (of the exact file to copy):
+
+    openssl x509 -in my-ca.pem -noout -subject -fingerprint -sha256 -subject_hash_old
+    sha256sum my-ca.pem
+
+For DER, add -inform DER to openssl. Rename the exact file to HASH.0 and copy it into cert-add. Create /data/adb/modules/trustusercerts/approved.sha256 as root, mode 600, with one line per approved file: lowercase SHA-256, two spaces, then filename. Reboot after approving. Removing a file or its approval and rebooting removes its generated copy. Files from this folder are system-only and are not installed into the user CA store. Do not use a shared-storage CA you have not independently verified.
+
+Without an available OpenSSL executable, the on-device script checks PEM framing, base64 decoding, and DER framing only, not full X.509 semantics. The fingerprint approval is therefore essential. Test only on a device you control. Disable the module and reboot to restore stock mounts.
+
+Logs: /data/adb/modules/trustusercerts/log.txt. Android 17 ROMs and root managers differ in their mount namespaces and SELinux policies; check the log before assuming success.
