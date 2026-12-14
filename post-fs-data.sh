@@ -1,8 +1,12 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
 SYS_CERT_DIR=/system/etc/security/cacerts
-. "$MODDIR/cert-common.sh" || exit 1
-: > "$MODDIR/log.txt"
+: > "$MODDIR/log.txt" || exit 1
+printf "%s\n" "post-fs-data: entry" >> "$MODDIR/log.txt"
+. "$MODDIR/cert-common.sh" 2>> "$MODDIR/log.txt" || {
+    printf "%s\n" "Failed to load cert-common.sh" >> "$MODDIR/log.txt"
+    exit 1
+}
 log "post-fs-data"
 sdk=$(getprop ro.build.version.sdk)
 case "$sdk" in ''|*[!0-9]*) log "Invalid SDK"; exit 1;; esac

@@ -81,3 +81,7 @@ For DER, add -inform DER to openssl. Rename the exact file to HASH.0 and copy it
 Without an available OpenSSL executable, the on-device script checks PEM framing, base64 decoding, and DER framing only, not full X.509 semantics. The fingerprint approval is therefore essential. Test only on a device you control. Disable the module and reboot to restore stock mounts.
 
 Logs: /data/adb/modules/trustusercerts/log.txt. Android 17 ROMs and root managers differ in their mount namespaces and SELinux policies; check the log before assuming success.
+
+### Windows packaging
+
+Shell scripts must use LF line endings. The repository enforces LF with `.gitattributes`. Do not package a previously checked-out CRLF copy with Explorer or another archiver. Package committed files with `git archive --format=zip --output=../AlwaysTrustUserCerts-v1.4-test2.zip HEAD` from the repository directory. If an older installation reports shell syntax errors, reinstall the LF package and reboot.

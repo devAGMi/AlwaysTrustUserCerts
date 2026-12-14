@@ -2,7 +2,11 @@
 MODDIR=${0%/*}
 APEX_CERT_DIR=/apex/com.android.conscrypt/cacerts
 SYS_CERT_DIR=/system/etc/security/cacerts
-. "$MODDIR/cert-common.sh" || exit 1
+printf "%s\n" "service: entry" >> "$MODDIR/log.txt" || exit 1
+. "$MODDIR/cert-common.sh" 2>> "$MODDIR/log.txt" || {
+    printf "%s\n" "Failed to load cert-common.sh" >> "$MODDIR/log.txt"
+    exit 1
+}
 
 # Preserve a separate private source directory rather than copying into a
 # module system/ overlay which can already be mounted on the destination.
